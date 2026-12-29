@@ -1,0 +1,22 @@
+name: Feature Request / 功能建议
+description: Suggest a new pet action, interaction, or companion feature.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 想要什么功能 / Idea
+      description: 描述你希望增加的功能或体验改进。
+    validations:
+      required: true
+  - type: textarea
+    id: usecase
+    attributes:
+      label: 使用场景 / Why It Helps
+      description: 这个功能会在什么场景下改善日常体验？
+  - type: textarea
+    id: notes
+    attributes:
+      label: 隐私与性能考量（可选）
+      description: 如涉及系统 API 或后台监听，欢迎补充低开销、零侵入的实现思路。

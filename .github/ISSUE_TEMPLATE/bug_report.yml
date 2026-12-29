@@ -1,0 +1,35 @@
+name: Bug Report / 问题反馈
+description: Report a rendering, hit-test, perch, typing sync, or runtime issue in Prism Pets.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述 / Summary
+      description: 简要说明遇到了什么问题，以及预期行为。
+      placeholder: 例如：开启窗口栖息后在某软件顶部出现位置偏移…
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      placeholder: |
+        1. 启动 PrismPets.exe
+        2. 开启 ...
+        3. 执行 ...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 系统与环境 / Environment
+      placeholder: Windows 11 23H2 · 双屏 200% DPI · PrismPets v1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图或补充信息 / Screenshots or Notes
+      description: 如方便可附上截图（注意先遮挡桌面隐私信息）。

@@ -1,0 +1,18 @@
+{
+  "name": "prism-pets",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-injection standalone Windows desktop pets powered by DirectComposition, Edge WebView2, and privacy-safe Raw Input.",
+  "author": "Ming12727",
+  "license": "GPL-3.0-only",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "check": "node --check src/build.mjs && node --check scripts/fetch-webview2.mjs && node --check scripts/package-release.mjs && node --check web/app.js && node --check web/dual-mascot-rig.js",
+    "fetch:webview2": "node scripts/fetch-webview2.mjs",
+    "build": "node src/build.mjs",
+    "pack": "node scripts/package-release.mjs"
+  }
+}

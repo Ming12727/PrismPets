@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-ag-cs-style="1" data-ag-cs-theme="dark" data-ag-cs-palette="obsidian" data-ag-cs-accent="follow">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prism Pets</title>
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <div id="move-bar" class="move-bar" hidden>
+    <div id="move-grip" class="move-grip" title="拖动移动 · 四边和四角可拖拽缩放">⋮⋮ 拖动</div>
+    <span id="move-coords" class="move-coords">0, 0</span>
+    <div class="move-group" aria-label="舞台宽度">
+      <button type="button" data-width="420">窄</button>
+      <button type="button" data-width="680">中</button>
+      <button type="button" data-width="960">宽</button>
+      <button type="button" data-width="0">全宽</button>
+    </div>
+    <div class="move-group" aria-label="快捷吸附">
+      <button type="button" data-snap="taskbar">贴底</button>
+      <button type="button" data-snap="center">居中</button>
+      <button type="button" data-snap="reset">重置</button>
+    </div>
+    <button type="button" id="move-done-btn" class="move-done-btn">完成</button>
+  </div>
+  <div id="move-guide" class="move-guide" hidden></div>
+
+  <div id="stage-shell">
+    <div id="mascot-stage" class="ag-cs-crab ag-cs-dual-stage" data-mascot-stage="true" translate="no" data-no-translate="true"></div>
+  </div>
+  <div id="pet-signboard" class="pet-signboard" hidden title="双击修改小招牌">
+    <span class="pet-sign-dot" aria-hidden="true"></span>
+    <span id="pet-sign-text" class="pet-sign-text"></span>
+  </div>
+  <div id="pet-pill" class="pet-pill" hidden>
+    <span id="pet-pill-text" class="pet-pill-text"></span>
+    <div id="pet-pill-actions" class="pet-pill-actions"></div>
+  </div>
+  <div id="pet-ctx-menu" class="pet-ctx-menu" role="menu" hidden></div>
+
+  <script src="./mascot-hop-transition.js"></script>
+  <script src="./mascot-winter-decor.js"></script>
+  <script src="./mascot-bond-core.js"></script>
+  <script src="./mascot-bond-i18n.js"></script>
+  <script src="./mascot-codex-theme.js"></script>
+  <script src="./mascot-codex-ui.js"></script>
+  <script src="./dual-mascot-rig.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

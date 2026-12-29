@@ -1,0 +1,14 @@
+# Runtime & build artifacts
+data/
+lib/
+dist/
+.tmp/
+*.exe
+*.dll
+*.nupkg
+*.pdb
+
+# OS files
+.DS_Store
+Thumbs.db
+*.lnk

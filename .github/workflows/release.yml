@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Resolve release tag
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          if (-not $tag) { throw "Release tag is empty." }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Syntax check scripts and web modules
+        run: npm run check
+
+      - name: Download Microsoft WebView2 SDK DLLs
+        run: npm run fetch:webview2
+
+      - name: Compile PrismPets.exe (.NET Framework 4.x x64)
+        run: npm run build
+
+      - name: Package release archive and SHA256 checksum
+        run: node scripts/package-release.mjs --version ${{ steps.meta.outputs.tag }} --skip-build
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $zip = "dist/PrismPets-$tag-win-x64.zip"
+          $sums = "dist/SHA256SUMS.txt"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $zip $sums --clobber
+          } else {
+            gh release create $tag $zip $sums --title "Prism Pets $tag" --generate-notes
+          }

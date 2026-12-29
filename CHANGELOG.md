@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to **Prism Pets** are documented in this file.
+
+## [1.0.0] - 2026-12-29
+
+First public open-source release of **Prism Pets** — a zero-injection standalone **Windows 11 (x64)** desktop pet app adapted from [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) (GPL-3.0-only).
+
+### Highlights
+- **True Per-Pixel Transparency & Selective Click-Through**
+  - DirectComposition visual hosting (`WS_EX_NOREDIRECTIONBITMAP` + `dcomp.dll` + `CoreWebView2CompositionController`) with zero black/white border artifacts.
+  - Dynamic `SetWindowRgn` + `WM_NCHITTEST` forwarding so empty pixels pass through while pets remain interactive and draggable.
+- **Full Pet Physics & Interactions**
+  - Click/poke combos, hover rub hearts, drag & throw ballistic bounces, head-stacking towers, right-click donut feeding, winter hat & scarf, rainbow cat resonance, 11 time-aware habitat props, and local 18-item bond codex (`data/bond.json`).
+  - 4 selectable rosters (Clawd + Cat, + mini-crabs, quad squad, quad + mini-crabs) and 9 slash micro-theaters.
+- **Privacy-Safe Typing Sync (Opt-in)**
+  - Read-only Windows `Raw Input` (`RIDEV_INPUTSINK`), emitting only anonymous `type` / `?` / `!` signals with 3-tier priority: **Typing > Manual Interactions > Idle Rotation**.
+- **Idle Rotation & Smart Doze**
+  - 15s–20s balanced rotation mixing slash theaters, interactive actions, duets, and daily clips.
+  - 5-minute micro-nap (10s auto-wake), 15-minute global AFK doze (`GetLastInputInfo`), and PC resume-from-sleep doze with 2.5s wake-event grace baseline (`WM_POWERBROADCAST`).
+- **Window Perch & Edge Resizing**
+  - Custom move mode with 8-direction edge/corner resizing (min `300×160`), multi-monitor support, and dynamic viewport-matched movement bounds.
+  - **Window Perch mode** sitting pets atop the active window's title bar (`DWMWA_EXTENDED_FRAME_BOUNDS`), with unclipped native Fluent `Shift + Right-Click` popup menus.
+- **Desktop Smart Avoidance & Companion Features**
+  - Single-instance Mutex with wake broadcast, fullscreen auto-hide (`SHQueryUserNotificationState`), global boss hotkey (`Ctrl+Alt+P`), and battery/charging cues.
+  - Optional WASAPI read-only peak music beat sync, custom focus signboard (pinned or periodic), and pixel Pomodoro / break reminder (`25 / 45 / 60 min`).
+- **Open-Source Release Polish**
+  - Automated NuGet WebView2 fetcher (`scripts/fetch-webview2.mjs`), clean zip + SHA-256 packager (`scripts/package-release.mjs`), GitHub Actions CI & tag-triggered Release workflows, bilingual READMEs, and `SECURITY.md`.

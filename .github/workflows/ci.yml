@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Syntax check scripts and web modules
+        run: npm run check
+
+      - name: Download Microsoft WebView2 SDK DLLs
+        run: npm run fetch:webview2
+
+      - name: Compile PrismPets.exe (.NET Framework 4.x x64)
+        run: npm run build
+
+      - name: Package zip and SHA256SUMS
+        run: node scripts/package-release.mjs --version ci-${{ github.run_number }} --skip-build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-pets-win-x64
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
