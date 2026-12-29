@@ -67,10 +67,19 @@
     'quad-minis': '四宠+蟹',
   };
 
+  function hasNativeHost() {
+    return !!(
+      (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') ||
+      (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.prismPets && typeof window.webkit.messageHandlers.prismPets.postMessage === 'function')
+    );
+  }
+
   function postHost(msg) {
     try {
       if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') {
         window.chrome.webview.postMessage(msg);
+      } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.prismPets && typeof window.webkit.messageHandlers.prismPets.postMessage === 'function') {
+        window.webkit.messageHandlers.prismPets.postMessage(msg);
       }
     } catch (e) {}
   }
@@ -79,7 +88,7 @@
   window.__agPrismDockBridge = {
     call: function (action, payload) {
       return new Promise(function (resolve) {
-        if (!window.chrome || !window.chrome.webview) {
+        if (!hasNativeHost()) {
           resolve({ ok: false });
           return;
         }
@@ -395,7 +404,7 @@
   }
 
   function openCtxMenu(clientX, clientY) {
-    if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') {
+    if (hasNativeHost()) {
       closeCtxMenu();
       var snap0 = rig && rig.getLayoutSnapshot ? rig.getLayoutSnapshot() : null;
       var hasTower0 = !!(snap0 && Array.isArray(snap0.towers) && snap0.towers.length > 0);
@@ -698,6 +707,9 @@
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener('message', onHostMessage);
   }
+  window.__prismPetsHostMessage = function (msg) {
+    onHostMessage({ data: msg });
+  };
 
   // Shift+right-click on pet or right-click on habitat prop opens quick menu
   document.addEventListener('contextmenu', function (ev) {

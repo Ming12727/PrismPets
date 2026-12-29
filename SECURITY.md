@@ -7,10 +7,10 @@ Prism Pets is designed from the ground up to be **auditable, zero-injection, and
 1. **Zero Process Injection**
    - Prism Pets runs as a completely independent Windows desktop process (`PrismPets.exe`).
    - It never attaches to, injects into, patches, or opens debugging ports on any third-party application.
-2. **Read-Only Raw Input Typing Sync (Opt-in, Default Off)**
-   - Uses Windows `Raw Input` (`RIDEV_INPUTSINK`) instead of `SetWindowsHookEx(WH_KEYBOARD_LL)`.
-   - Cannot block, modify, log, store, or transmit keystrokes.
-   - `HandleRawInput` in [`src/Program.cs`](src/Program.cs) only maps key presses in memory to 3 anonymous signals (`type`, `?`, `!`) and ignores `Ctrl` / `Alt` / `Win` shortcuts.
+2. **Read-Only Typing Sync (Opt-in, Default Off)**
+   - **Windows**: Uses `Raw Input` (`RIDEV_INPUTSINK`) instead of `SetWindowsHookEx(WH_KEYBOARD_LL)`. Cannot block, modify, log, store, or transmit keystrokes.
+   - **macOS**: Uses `NSEvent.addGlobalMonitorForEvents(matching: .keyDown)` (requires explicit user opt-in under *System Settings → Privacy & Security → Input Monitoring*).
+   - Both hosts (`HandleRawInput` in [`src/Program.cs`](src/Program.cs) and `setKeyboardSyncEnabled` in [`macos/PrismPetsMac.swift`](macos/PrismPetsMac.swift)) only map key presses in memory to 3 anonymous signals (`type`, `?`, `!`) and ignore modifier shortcuts.
 3. **Read-Only Audio Peak Meter (Opt-in, Default Off)**
    - Uses Windows WASAPI `IAudioMeterInformation::GetPeakValue` to read a single scalar peak float.
    - Never opens a microphone, records audio streams, or stores/sends audio data.

@@ -8,12 +8,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-GPL--3.0-d97757?style=flat-square" alt="GPL-3.0" />
-  <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-1f6feb?style=flat-square" alt="Windows 11 x64" />
+  <img src="https://img.shields.io/badge/platform-Windows%2011%20x64%20%7C%20macOS%2013%2B%20Universal-1f6feb?style=flat-square" alt="Windows 11 x64 | macOS 13+ Universal" />
   <img src="https://img.shields.io/badge/injection-ZERO-2ea043?style=flat-square" alt="Zero Injection" />
   <img src="https://img.shields.io/badge/privacy-Raw%20Input%20Only-8957e5?style=flat-square" alt="Privacy-First" />
 </p>
 
-**Prism Pets** 是从 [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) 提取并独立重构的 **Windows 零注入像素桌宠**。基于 Windows 自带 .NET Framework 4.x、`DirectComposition` 与官方 Edge WebView2 (`CoreWebView2CompositionController`) 构建，无需开启调试端口、不注入任何第三方软件进程。
+**Prism Pets** 是从 [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) 提取并独立重构的 **跨平台零注入像素桌宠**。Windows 端基于 .NET Framework 4.x、`DirectComposition` 与 Edge WebView2 (`CoreWebView2CompositionController`)；macOS 端基于原生 Swift 5、AppKit 与 `WKWebView`（Apple Silicon + Intel 通用包）。无需开启调试端口、不注入任何第三方软件进程。
 
 ---
 
@@ -81,16 +81,35 @@ flowchart LR
 ## 快速开始
 
 ### 运行环境
-> **本项目仅在 Windows 11 (x64) 系统上开发、构建并完整测试验证**（依赖 Windows 11 内置的 Edge WebView2 Runtime、DirectComposition 透明合成与 Win11 DWM 原生圆角菜单）。
+- **Windows 版**：在 **Windows 11 (x64)** 上开发、构建并完整实机验证（依赖系统内置 Edge WebView2 Runtime、DirectComposition 与 DWM 原生圆角菜单）。
+- **macOS 版**：**macOS 13.0+ Universal（Apple Silicon + Intel）**，由 GitHub Actions `macos-latest` 自动构建并通过打包校验。
 
-### 直接使用（推荐）
-1. 前往本仓库 **Releases** 下载 `PrismPets-vX.Y.Z-win-x64.zip`（附带 `SHA256SUMS.txt` 可校验完整性）。
-2. 解压到任意目录，双击 **`PrismPets.exe`** 即可运行。
-   - 依赖系统内置的 **Microsoft Edge WebView2 Runtime**（Windows 11 默认已自带）。
-   - 单实例保护：重复双击不会重叠多开，而是唤醒已有桌宠并气泡提示。
+### 下载与运行
+前往本仓库 **Releases** 下载对应平台压缩包（附带统一 `SHA256SUMS.txt` 可校验完整性）：
 
-> **关于浏览器 / Windows Defender 提示的说明**  
-> 本项目为无付费商业代码签名的个人开源软件，新版本发布初期可能触发 Edge SmartScreen 或杀软启发式误报。正式发布版 **`PrismPets.exe` 已彻底移除所有截屏/自检代码（零 `CopyFromScreen` 调用）**，并附带 `SHA256SUMS.txt` 供校验；若仍不放心，可用下方 3 行命令从公开的 [`src/Program.cs`](src/Program.cs) 本地自行编译。
+- **Windows 11 (x64)**：下载 **`PrismPets-vX.Y.Z-win-x64.zip`** → 解压到任意目录 → 双击 **`PrismPets.exe`** 即可运行。
+  > **关于浏览器 / Windows Defender 提示的说明**  
+  > 无付费商业代码签名的个人开源软件在新版发布初期可能触发 SmartScreen 提示。正式发布版 **`PrismPets.exe` 已彻底移除所有截屏/自检代码（零 `CopyFromScreen` 调用）**；若仍不放心，可用下方命令从 [`src/Program.cs`](src/Program.cs) 本地自行编译。
+
+- **macOS 13+ (Apple Silicon & Intel)**：下载 **`PrismPets-vX.Y.Z-macos-universal.zip`** → 解压得到 **`PrismPets.app`**（可拖入 `/Applications`）后运行。
+  > **首次打开说明（未公证开源应用）**  
+  > macOS 版无 Apple 付费开发者证书公证，首次双击若提示「无法验证开发者」，在「系统设置 → 隐私与安全性」底部点一次 **「仍要打开」**，或在终端执行：
+  > ```bash
+  > xattr -cr /Applications/PrismPets.app
+  > ```
+  > 放行一次后即可正常双击启动。开启可选的「跟随打字」需在 **「系统设置 → 隐私与安全性 → 输入监控」** 中勾选 Prism Pets。
+
+### 平台功能对照
+| 功能 | Windows 11 (x64) | macOS 13+ (Universal) |
+| --- | :---: | :---: |
+| 逐像素透明悬浮 + 空白穿透 + 拖拽叠叠乐 | ✅ | ✅ |
+| 自由拖动 / 8 向边缘缩放 / 多屏支持 | ✅ | ✅ |
+| 15–20s 空闲轮换 & 5m/15m/休眠唤醒打盹 | ✅ | ✅ |
+| 跟随打字（只读匿名 `type/?/!`） | ✅（Raw Input） | ✅（需「输入监控」权限） |
+| 窗口栖息（坐在标题栏） | ✅ | ✅ |
+| 老板键 / 全屏自动隐藏 / 电量彩蛋 | ✅（`Ctrl+Alt+P`） | ✅（`Cmd+Option+P`） |
+| 专注小招牌 / 番茄钟提醒 / 羁绊图鉴 | ✅ | ✅ |
+| 音乐节拍联动（WASAPI 输出峰值） | ✅ | 暂未支持 |
 
 ---
 
@@ -163,11 +182,13 @@ node scripts/package-release.mjs --version v1.0.0
 
 # 可选：运行 8 合 1 自动化自检（验证透明度/穿透/点击/Raw Input/打字优先级/打盹/边界/陪伴组件）
 .\PrismPets.exe --self-test
+# macOS 13+ 本地构建（在 Mac 终端执行，需要 Node.js 与 Xcode Command Line Tools）
+bash macos/build.sh --version v1.1.0
 ```
 
 ### GitHub Actions 自动发布
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：推送到 `main` 或发起 PR 时自动在 `windows-latest` 执行语法检查、下载 WebView2 DLL、编译并打包上传构建产物。
-- [`.github/workflows/release.yml`](.github/workflows/release.yml)：推送形如 `v1.0.0` 的 tag 时自动构建并发布 GitHub Release（附 `PrismPets-<tag>-win-x64.zip` 与 `SHA256SUMS.txt`）。
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：推送到 `main` 或发起 PR 时自动并行构建 Windows 11 (`windows-latest`) 与 macOS Universal (`macos-latest`) 产物。
+- [`.github/workflows/release.yml`](.github/workflows/release.yml)：推送形如 `v1.1.0` 的 tag 时自动双端构建并发布统一的 GitHub Release（附 `PrismPets-<tag>-win-x64.zip`、`PrismPets-<tag>-macos-universal.zip` 与合并后的 `SHA256SUMS.txt`）。
 
 ---
 

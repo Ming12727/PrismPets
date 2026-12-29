@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (e.g. v1.0.0)
+        description: Release tag (e.g. v1.1.0)
         required: true
         type: string
 
@@ -15,9 +15,11 @@ permissions:
   contents: write
 
 jobs:
-  release-windows:
+  build-windows:
     runs-on: windows-latest
     timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -44,20 +46,94 @@ jobs:
       - name: Compile PrismPets.exe (.NET Framework 4.x x64)
         run: npm run build
 
-      - name: Package release archive and SHA256 checksum
-        run: node scripts/package-release.mjs --version ${{ steps.meta.outputs.tag }} --skip-build
-
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package Windows release archive
         shell: pwsh
         run: |
           $tag = '${{ steps.meta.outputs.tag }}'
-          $zip = "dist/PrismPets-$tag-win-x64.zip"
-          $sums = "dist/SHA256SUMS.txt"
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $zip $sums --clobber
-          } else {
-            gh release create $tag $zip $sums --title "Prism Pets $tag" --generate-notes
-          }
+          node scripts/package-release.mjs --version $tag --skip-build
+          Move-Item -Force dist/SHA256SUMS.txt dist/SHA256SUMS-win.txt
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-win
+          path: |
+            dist/*-win-x64.zip
+            dist/SHA256SUMS-win.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  build-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          if [ -z "$TAG" ]; then echo "Release tag is empty." >&2; exit 1; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Syntax check scripts and web modules
+        run: npm run check
+
+      - name: Build and package macOS Universal app
+        run: bash macos/build.sh --version "${{ steps.meta.outputs.tag }}"
+
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
+            dist/*-macos-universal.zip
+            dist/SHA256SUMS-macos.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-win
+          path: dist
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-macos
+          path: dist
+
+      - name: Combine checksums and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="${{ needs.build-windows.outputs.tag }}"
+          cat dist/SHA256SUMS-win.txt dist/SHA256SUMS-macos.txt > dist/SHA256SUMS.txt
+          WIN_ZIP="dist/PrismPets-${TAG}-win-x64.zip"
+          MAC_ZIP="dist/PrismPets-${TAG}-macos-universal.zip"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$WIN_ZIP" "$MAC_ZIP" dist/SHA256SUMS.txt --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" "$WIN_ZIP" "$MAC_ZIP" dist/SHA256SUMS.txt \
+              --repo "${{ github.repository }}" \
+              --title "Prism Pets ${TAG}" \
+              --generate-notes
+          fi

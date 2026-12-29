@@ -8,12 +8,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-GPL--3.0-d97757?style=flat-square" alt="GPL-3.0" />
-  <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-1f6feb?style=flat-square" alt="Windows 11 x64" />
+  <img src="https://img.shields.io/badge/platform-Windows%2011%20x64%20%7C%20macOS%2013%2B%20Universal-1f6feb?style=flat-square" alt="Windows 11 x64 | macOS 13+ Universal" />
   <img src="https://img.shields.io/badge/injection-ZERO-2ea043?style=flat-square" alt="Zero Injection" />
   <img src="https://img.shields.io/badge/privacy-Raw%20Input%20Only-8957e5?style=flat-square" alt="Privacy-First" />
 </p>
 
-**Prism Pets** is a standalone, **zero-injection Windows desktop pet app** extracted and rebuilt from [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism). Powered by Windows' built-in .NET Framework 4.x, **DirectComposition**, and official Edge WebView2 (`CoreWebView2CompositionController`), it never attaches debug ports or injects code into any third-party process.
+**Prism Pets** is a standalone, **zero-injection cross-platform desktop pet app** extracted and rebuilt from [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism). On **Windows 11**, it uses .NET Framework 4.x, **DirectComposition**, and Edge WebView2 (`CoreWebView2CompositionController`). On **macOS 13+**, it uses native Swift 5, AppKit, and `WKWebView` (Universal `arm64 + x86_64`). It never attaches debug ports or injects code into any third-party process.
 
 ---
 
@@ -80,15 +80,21 @@ flowchart LR
 
 ## Quick Start
 
-> **System Requirements**: This project is developed, built, and verified on **Windows 11 (x64)** (relying on Windows 11's built-in Edge WebView2 Runtime, DirectComposition transparency, and Win11 DWM rounded context menus).
+Download the archive for your platform from **Releases** (with a unified `SHA256SUMS.txt`):
 
-1. Download `PrismPets-vX.Y.Z-win-x64.zip` (and optional `SHA256SUMS.txt`) from **Releases**.
-2. Extract anywhere and launch **`PrismPets.exe`**.
-   - Requires **Microsoft Edge WebView2 Runtime** (pre-installed on Windows 11).
-   - Single-instance Mutex prevents duplicate overlapping pets and wakes the running instance instead.
+- **Windows 11 (x64)**: Download **`PrismPets-vX.Y.Z-win-x64.zip`**, extract anywhere, and run **`PrismPets.exe`** (built & verified on Windows 11 x64 with built-in Edge WebView2 Runtime).
+  > **SmartScreen / Antivirus Notice**  
+  > Because this is an unsigned indie open-source binary, newly released versions may trigger SmartScreen warnings. Release binaries **strip all screen-capture / self-test code (zero `CopyFromScreen` calls)** and ship with `SHA256SUMS.txt`. You can also build directly from [`src/Program.cs`](src/Program.cs) below.
 
-> **SmartScreen / Antivirus Notice**  
-> Because this is an unsigned indie open-source binary, newly released versions may occasionally trigger Edge SmartScreen or Defender heuristic warnings until Microsoft reviews the hash. The Release binary **strips all screen-capture / self-test code (zero `CopyFromScreen` calls)** and ships with `SHA256SUMS.txt`. For maximum assurance, you can compile directly from [`src/Program.cs`](src/Program.cs) in 3 commands below.
+- **macOS 13+ (Universal: Apple Silicon & Intel)**: Download **`PrismPets-vX.Y.Z-macos-universal.zip`**, extract **`PrismPets.app`** (optionally move to `/Applications`), and open it.
+  > **First Launch (Unsigned App)**  
+  > Because the macOS build is ad-hoc signed without a paid Apple Developer notarization certificate, click **Open Anyway** in *System Settings → Privacy & Security*, or run once:
+  > ```bash
+  > xattr -cr /Applications/PrismPets.app
+  > ```
+  > Opt-in **Typing Sync** requires granting *Input Monitoring* permission in *System Settings → Privacy & Security → Input Monitoring*.
+
+> **Platform Note**: WASAPI music beat sync is currently Windows-only; all other core features (transparency, physics, stacking, typing sync, window perch, smart doze, boss key, fullscreen hide, battery cues, signboard, break reminders, bond codex) are supported on both platforms.
 
 ---
 
@@ -130,10 +136,12 @@ node scripts/package-release.mjs --version v1.0.0
 
 # Optional 8-in-1 automated self-test
 .\PrismPets.exe --self-test
+# macOS 13+ local Universal build (requires Node.js + Xcode Command Line Tools)
+bash macos/build.sh --version v1.1.0
 ```
 
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs syntax checks, fetches WebView2 DLLs, builds `PrismPets.exe`, and uploads a packaged zip artifact on every push/PR.
-- [`.github/workflows/release.yml`](.github/workflows/release.yml) publishes a GitHub Release with `PrismPets-<tag>-win-x64.zip` and `SHA256SUMS.txt` whenever a `v*` tag is pushed.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) builds both Windows 11 (`windows-latest`) and macOS Universal (`macos-latest`) artifacts on every push/PR.
+- [`.github/workflows/release.yml`](.github/workflows/release.yml) publishes a unified GitHub Release with `PrismPets-<tag>-win-x64.zip`, `PrismPets-<tag>-macos-universal.zip`, and `SHA256SUMS.txt` whenever a `v*` tag is pushed.
 
 ---
 

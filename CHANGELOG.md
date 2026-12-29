@@ -2,6 +2,17 @@
 
 All notable changes to **Prism Pets** are documented in this file.
 
+## [1.1.0] - 2026-12-29
+
+Cross-platform release adding native **macOS 13+ Universal (`arm64` + `x86_64`)** support alongside Windows 11 (x64):
+
+- **Native macOS app (`macos/`)**: Zero-dependency Swift 5 + AppKit + `WKWebView` transparent overlay reusing 100% of `web/` animations, physics, habitat props, and bond codex.
+  - Selective click-through, move mode & 8-direction edge resizing, multi-monitor support, menu bar template icon, and unclipped native `Shift + Right-Click` menu.
+  - Boss hotkey (`Cmd+Option+P`), fullscreen auto-hide, 15m AFK doze, sleep/wake doze with 2.5s grace, MacBook battery cues, focus signboard, break reminders, and opt-in typing sync & window perch.
+  - Note: WASAPI music beat sync remains Windows-only in this release.
+- **Dual-platform host bridge (`web/app.js`)**: Supports both WebView2 (`window.chrome.webview`) and WKWebView (`window.webkit.messageHandlers.prismPets`).
+- **Automated dual-platform GitHub Actions**: CI and Release workflows now build both `PrismPets-<tag>-win-x64.zip` and `PrismPets-<tag>-macos-universal.zip` with a combined `SHA256SUMS.txt`.
+
 ## [1.0.1] - 2026-12-29
 
 Maintenance & trust-improvement release aimed at reducing false-positive antivirus warnings:

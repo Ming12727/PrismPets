@@ -29,9 +29,9 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Ming12727")]
 [assembly: AssemblyProduct("Prism Pets")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Ming12727 - GPL-3.0-only")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
-[assembly: AssemblyInformationalVersion("1.0.1")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyInformationalVersion("1.1.0")]
 
 namespace PrismPets
 {
