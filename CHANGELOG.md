@@ -2,6 +2,15 @@
 
 All notable changes to **Prism Pets** are documented in this file.
 
+## [1.0.1] - 2026-12-29
+
+Maintenance & trust-improvement release aimed at reducing false-positive antivirus warnings:
+
+- **Stripped screenshot/self-test code from Release binary**: Isolated `--self-test` and `Graphics.CopyFromScreen` behind `#if SELFTEST` (`node src/build.mjs --selftest`). The published `PrismPets.exe` contains zero screen-capture APIs.
+- **Added complete PE assembly metadata**: `AssemblyTitle`, `AssemblyProduct`, `AssemblyCompany` (`Ming12727`), `AssemblyDescription`, `AssemblyCopyright`, and version `1.0.1.0`.
+- **CI script fix**: Fixed PowerShell hash literal formatting in `scripts/fetch-webview2.mjs`.
+- **Documentation**: Added SmartScreen / antivirus verification note and build-from-source guidance.
+
 ## [1.0.0] - 2026-12-29
 
 First public open-source release of **Prism Pets** — a zero-injection standalone **Windows 11 (x64)** desktop pet app adapted from [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) (GPL-3.0-only).

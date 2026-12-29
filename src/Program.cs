@@ -9,15 +9,29 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+#if SELFTEST
 using System.Drawing.Imaging;
+#endif
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
+#if SELFTEST
 using System.Threading.Tasks;
+#endif
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
+
+[assembly: AssemblyTitle("Prism Pets")]
+[assembly: AssemblyDescription("Zero-injection Windows 11 pixel desktop pets powered by DirectComposition and Edge WebView2.")]
+[assembly: AssemblyCompany("Ming12727")]
+[assembly: AssemblyProduct("Prism Pets")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 Ming12727 - GPL-3.0-only")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyInformationalVersion("1.0.1")]
 
 namespace PrismPets
 {
@@ -378,7 +392,9 @@ namespace PrismPets
 
         private const uint TME_LEAVE = 0x00000002;
         private const int RGN_OR = 2;
+#if SELFTEST
         private const uint GA_ROOT = 2;
+#endif
 
         private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
         private const int DWMWA_BORDER_COLOR = 34;
@@ -505,11 +521,13 @@ namespace PrismPets
         [DllImport("user32.dll")]
         private static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT lpEventTrack);
 
+#if SELFTEST
         [DllImport("user32.dll")]
         private static extern IntPtr WindowFromPoint(POINT pt);
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetAncestor(IntPtr hwnd, uint gaFlags);
+#endif
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool RegisterRawInputDevices(
@@ -609,7 +627,9 @@ namespace PrismPets
         private bool quickMenuOpen = false;
         private FluentMenuRenderer menuRenderer;
         private Font menuFont;
+#if SELFTEST
         private System.Windows.Forms.Timer selfTestTimer;
+#endif
         private System.Windows.Forms.Timer idleTimer;
         private System.Windows.Forms.Timer perchTimer;
         private System.Windows.Forms.Timer audioTimer;
@@ -655,12 +675,14 @@ namespace PrismPets
         private int lastPunctSignalTick = 0;
 
         private bool isReady = false;
+#if SELFTEST
         private bool selfTestRunning = false;
         private bool selfTestDone = false;
         private DateTime firstHitboxesAt = DateTime.MinValue;
         private string[] readyActors = new string[0];
         private string webViewVersion = "";
         private DateTime selfTestStart;
+#endif
 
         // Tray menu checkable items
         private Dictionary<string, ToolStripMenuItem> rosterItems = new Dictionary<string, ToolStripMenuItem>();
@@ -1409,6 +1431,7 @@ namespace PrismPets
 
         private async void OnFormLoad(object sender, EventArgs e)
         {
+#if SELFTEST
             if (selfTestMode)
             {
                 selfTestStart = DateTime.UtcNow;
@@ -1417,6 +1440,7 @@ namespace PrismPets
                 selfTestTimer.Tick += OnSelfTestTick;
                 selfTestTimer.Start();
             }
+#endif
 
             try
             {
@@ -1424,7 +1448,9 @@ namespace PrismPets
 
                 string profileDir = Path.Combine(dataDir, "webview2-profile");
                 CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, profileDir);
+#if SELFTEST
                 webViewVersion = env.BrowserVersionString;
+#endif
 
                 compositionController = await env.CreateCoreWebView2CompositionControllerAsync(Handle);
                 compositionController.DefaultBackgroundColor = Color.Transparent;
@@ -1478,21 +1504,21 @@ namespace PrismPets
             }
             catch (Exception ex)
             {
+#if SELFTEST
                 if (selfTestMode)
                 {
                     WriteSelfTestResult(false, false, false, false, false, false, false, false, false, "", "", ex.Message);
                     Application.Exit();
+                    return;
                 }
-                else
-                {
-                    MessageBox.Show(
-                        "DirectComposition / WebView2 初始化失败：\n" + ex.Message,
-                        "Prism Pets",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error
-                    );
-                    Application.Exit();
-                }
+#endif
+                MessageBox.Show(
+                    "DirectComposition / WebView2 初始化失败：\n" + ex.Message,
+                    "Prism Pets",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+                Application.Exit();
             }
         }
 
@@ -1515,11 +1541,13 @@ namespace PrismPets
             {
                 SendConfigToWeb();
             }
+#if SELFTEST
             else if (selfTestMode)
             {
                 WriteSelfTestResult(false, false, false, false, false, false, false, false, false, "", "", "Navigation failed: " + e.WebErrorStatus.ToString());
                 Application.Exit();
             }
+#endif
         }
 
         private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -1538,6 +1566,7 @@ namespace PrismPets
                 else if (type == "ready")
                 {
                     isReady = true;
+#if SELFTEST
                     object actorsObj;
                     if (msg.TryGetValue("actors", out actorsObj) && actorsObj is object[])
                     {
@@ -1553,6 +1582,7 @@ namespace PrismPets
                         for (int i = 0; i < list.Count; i++) names[i] = Convert.ToString(list[i]);
                         readyActors = names;
                     }
+#endif
                     SendConfigToWeb();
                     ApplyWindowRegion(true);
                 }
@@ -1604,6 +1634,7 @@ namespace PrismPets
                     bool hasTower = GetBool(msg, "hasTower", false);
                     BeginInvoke((MethodInvoker)delegate { ShowQuickContextMenu(hasTower); });
                 }
+#if SELFTEST
                 else if (type == "error")
                 {
                     if (selfTestMode)
@@ -1612,6 +1643,7 @@ namespace PrismPets
                         Application.Exit();
                     }
                 }
+#endif
             }
             catch
             {
@@ -1655,10 +1687,12 @@ namespace PrismPets
                 jsViewportH = Math.Max(1, vh);
                 hitRects = parsed;
             }
+#if SELFTEST
             if (parsed.Count > 0 && firstHitboxesAt == DateTime.MinValue)
             {
                 firstHitboxesAt = DateTime.UtcNow;
             }
+#endif
             jsDragging = dragging;
             jsAirborne = airborne;
             if (mOpen != modalOpen)
@@ -2657,6 +2691,7 @@ namespace PrismPets
             PostToWeb(payload);
         }
 
+#if SELFTEST
         private bool IsPointOnOurForm(Point clientPt)
         {
             Point sp = PointToScreen(clientPt);
@@ -2935,6 +2970,7 @@ namespace PrismPets
                 Environment.ExitCode = 1;
             }
         }
+#endif
 
         private static bool IsSystemLightTheme()
         {
@@ -3449,7 +3485,9 @@ namespace PrismPets
                 try { UnregisterHotKey(Handle, HOTKEY_BOSS_ID); } catch { }
                 bossHotKeyRegistered = false;
             }
+#if SELFTEST
             if (selfTestTimer != null) selfTestTimer.Stop();
+#endif
             if (idleTimer != null)
             {
                 idleTimer.Stop();
@@ -3552,6 +3590,7 @@ namespace PrismPets
         static void Main(string[] args)
         {
             bool selfTest = false;
+#if SELFTEST
             if (args != null)
             {
                 for (int i = 0; i < args.Length; i++)
@@ -3562,6 +3601,7 @@ namespace PrismPets
                     }
                 }
             }
+#endif
 
             Mutex mutex = null;
             if (!selfTest)

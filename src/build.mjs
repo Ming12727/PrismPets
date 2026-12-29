@@ -16,6 +16,8 @@ const EXE_PATH = path.join(ROOT_DIR, 'PrismPets.exe');
 const RIG_PATH = path.join(WEB_DIR, 'dual-mascot-rig.js');
 
 const GENERATE_BANNER = process.argv.includes('--banner');
+const SELFTEST_BUILD = process.argv.includes('--selftest');
+const OUT_EXE_PATH = SELFTEST_BUILD ? path.join(ROOT_DIR, 'PrismPets.SelfTest.exe') : EXE_PATH;
 
 // Load dual-mascot-rig.js in a clean VM sandbox (works cleanly even under "type": "module")
 function loadMascotRig() {
@@ -367,9 +369,10 @@ const args = [
   '/target:winexe',
   '/platform:x64',
   '/optimize+',
+  ...(SELFTEST_BUILD ? ['/define:SELFTEST'] : []),
   `/win32icon:${ICO_PATH}`,
   `/win32manifest:${path.join(SRC_DIR, 'app.manifest')}`,
-  `/out:${EXE_PATH}`,
+  `/out:${OUT_EXE_PATH}`,
   '/r:System.dll',
   '/r:System.Drawing.dll',
   '/r:System.Windows.Forms.dll',
@@ -378,6 +381,6 @@ const args = [
   path.join(SRC_DIR, 'Program.cs'),
 ];
 
-console.log('[build] Compiling with', csc);
+console.log('[build] Compiling with', csc, SELFTEST_BUILD ? '(SELFTEST)' : '(RELEASE)');
 execFileSync(csc, args, { stdio: 'inherit' });
-console.log('[build] Built', EXE_PATH, '(' + fs.statSync(EXE_PATH).size + ' bytes)');
+console.log('[build] Built', OUT_EXE_PATH, '(' + fs.statSync(OUT_EXE_PATH).size + ' bytes)');

@@ -87,6 +87,9 @@ flowchart LR
    - Requires **Microsoft Edge WebView2 Runtime** (pre-installed on Windows 11).
    - Single-instance Mutex prevents duplicate overlapping pets and wakes the running instance instead.
 
+> **SmartScreen / Antivirus Notice**  
+> Because this is an unsigned indie open-source binary, newly released versions may occasionally trigger Edge SmartScreen or Defender heuristic warnings until Microsoft reviews the hash. The Release binary **strips all screen-capture / self-test code (zero `CopyFromScreen` calls)** and ships with `SHA256SUMS.txt`. For maximum assurance, you can compile directly from [`src/Program.cs`](src/Program.cs) in 3 commands below.
+
 ---
 
 ## Key Features

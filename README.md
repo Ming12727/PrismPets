@@ -89,6 +89,9 @@ flowchart LR
    - 依赖系统内置的 **Microsoft Edge WebView2 Runtime**（Windows 11 默认已自带）。
    - 单实例保护：重复双击不会重叠多开，而是唤醒已有桌宠并气泡提示。
 
+> **关于浏览器 / Windows Defender 提示的说明**  
+> 本项目为无付费商业代码签名的个人开源软件，新版本发布初期可能触发 Edge SmartScreen 或杀软启发式误报。正式发布版 **`PrismPets.exe` 已彻底移除所有截屏/自检代码（零 `CopyFromScreen` 调用）**，并附带 `SHA256SUMS.txt` 供校验；若仍不放心，可用下方 3 行命令从公开的 [`src/Program.cs`](src/Program.cs) 本地自行编译。
+
 ---
 
 ## 核心功能与交互

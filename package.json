@@ -1,6 +1,6 @@
 {
   "name": "prism-pets",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Zero-injection standalone Windows desktop pets powered by DirectComposition, Edge WebView2, and privacy-safe Raw Input.",
