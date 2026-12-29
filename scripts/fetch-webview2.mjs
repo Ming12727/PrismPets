@@ -68,7 +68,7 @@ try {
     '} finally {',
     '  $zip.Dispose()',
     '}',
-  ].join('; ');
+  ].join('\n');
 
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], { stdio: 'inherit' });
 
