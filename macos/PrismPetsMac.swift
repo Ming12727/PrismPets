@@ -25,6 +25,7 @@ struct AppConfig: Codable {
     var habitat: String = "auto"
     var theme: String = "dark"
     var autoDoze: Bool = true
+    var clickSound: Bool = true
     var streaming: Bool = false
     var topMost: Bool = true
     var clickThroughLocked: Bool = false
@@ -54,6 +55,7 @@ struct AppConfig: Codable {
         habitat = (try? c.decode(String.self, forKey: .habitat)) ?? "auto"
         theme = (try? c.decode(String.self, forKey: .theme)) ?? "dark"
         autoDoze = (try? c.decode(Bool.self, forKey: .autoDoze)) ?? true
+        clickSound = (try? c.decode(Bool.self, forKey: .clickSound)) ?? true
         streaming = (try? c.decode(Bool.self, forKey: .streaming)) ?? false
         topMost = (try? c.decode(Bool.self, forKey: .topMost)) ?? true
         clickThroughLocked = (try? c.decode(Bool.self, forKey: .clickThroughLocked)) ?? false
@@ -82,6 +84,7 @@ struct AppConfig: Codable {
             "habitat": habitat,
             "theme": theme,
             "autoDoze": autoDoze,
+            "clickSound": clickSound,
             "streaming": streaming,
             "topMost": topMost,
             "clickThroughLocked": clickThroughLocked,
@@ -684,6 +687,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 sendSystemDoze(false, mode: prevMode)
             }
         }
+        if let v = patch["clickSound"] as? Bool { cfg.clickSound = v }
         if let v = patch["streaming"] as? Bool { cfg.streaming = v }
         if let v = patch["clickThroughLocked"] as? Bool { cfg.clickThroughLocked = v }
         if let v = patch["keyboardSync"] as? Bool {
@@ -1225,6 +1229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         statusMenu.addItem(makeItem("冬日围巾帽", checked: cfg.winter, action: #selector(actToggleWinter)))
         statusMenu.addItem(makeItem("一直敲键盘", checked: cfg.streaming, action: #selector(actToggleStreaming)))
         statusMenu.addItem(makeItem("空闲打盹", checked: cfg.autoDoze, action: #selector(actToggleAutoDoze)))
+        statusMenu.addItem(makeItem("点击音效", checked: cfg.clickSound, action: #selector(actToggleClickSound)))
         statusMenu.addItem(makeItem("羁绊图鉴", action: #selector(actOpenCodex)))
 
         let compSub = NSMenu()
@@ -1279,6 +1284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         menu.addItem(makeItem("一直敲键盘", checked: cfg.streaming, action: #selector(actToggleStreaming)))
         menu.addItem(makeItem("跟随打字", checked: cfg.keyboardSync, action: #selector(actToggleKeyboardSync)))
         menu.addItem(makeItem("窗口栖息（坐在标题栏）", checked: cfg.windowPerch, action: #selector(actTogglePerch)))
+        menu.addItem(makeItem("点击音效", checked: cfg.clickSound, action: #selector(actToggleClickSound)))
         menu.addItem(makeItem("彩虹猫", action: #selector(actDemo(_:)), represented: "chromaCat"))
         menu.addItem(.separator())
         menu.addItem(makeItem("羁绊图鉴", action: #selector(actOpenCodex)))
@@ -1333,6 +1339,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             afkDozing = false; resumeDozing = false; resumeBaselineCaptured = false
             sendSystemDoze(false, mode: prev)
         }
+        saveConfig(); sendConfigToWeb()
+    }
+    @objc private func actToggleClickSound() {
+        cfg.clickSound.toggle()
         saveConfig(); sendConfigToWeb()
     }
     @objc private func actOpenCodex() { sendOpenCodex() }

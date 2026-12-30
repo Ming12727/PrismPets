@@ -29,9 +29,9 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Ming12727")]
 [assembly: AssemblyProduct("Prism Pets")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Ming12727 - GPL-3.0-only")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
-[assembly: AssemblyInformationalVersion("1.1.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyInformationalVersion("1.1.1")]
 
 namespace PrismPets
 {
@@ -43,6 +43,7 @@ namespace PrismPets
         public string habitat = "auto";
         public string theme = "dark";
         public bool autoDoze = true;
+        public bool clickSound = true;
         public bool streaming = false;
         public bool topMost = true;
         public bool clickThroughLocked = false;
@@ -307,6 +308,7 @@ namespace PrismPets
     {
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TRANSPARENT = 0x00000020;
+        private const int WS_EX_LAYERED = 0x00080000;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
         private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
 
@@ -316,6 +318,8 @@ namespace PrismPets
         private const int WM_NCHITTEST = 0x0084;
         private const int WM_NCLBUTTONDOWN = 0x00A1;
         private const int WM_INPUT = 0x00FF;
+        private const int WM_SYSCOMMAND = 0x0112;
+        private const int SC_MINIMIZE = 0xF020;
         private const int WM_MOUSEMOVE = 0x0200;
         private const int WM_LBUTTONDOWN = 0x0201;
         private const int WM_LBUTTONUP = 0x0202;
@@ -342,9 +346,13 @@ namespace PrismPets
         private const int GWL_STYLE = -16;
         private const int WS_CAPTION = 0x00C00000;
         private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOMOVE = 0x0002;
         private const uint SWP_NOZORDER = 0x0004;
         private const uint SWP_NOACTIVATE = 0x0010;
-        private const int QUNS_BUSY = 2;
+        private const uint SWP_SHOWWINDOW = 0x0040;
+        private const uint GW_HWNDPREV = 3;
         private const int QUNS_RUNNING_D3D_FULL_SCREEN = 3;
         private const int QUNS_PRESENTATION_MODE = 4;
         private const uint CLSCTX_ALL = 23;
@@ -565,6 +573,9 @@ namespace PrismPets
         private static extern IntPtr GetForegroundWindow();
 
         [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+        [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
 
         [DllImport("user32.dll")]
@@ -633,6 +644,8 @@ namespace PrismPets
         private System.Windows.Forms.Timer idleTimer;
         private System.Windows.Forms.Timer perchTimer;
         private System.Windows.Forms.Timer audioTimer;
+        private System.Windows.Forms.Timer hitTestTimer;
+        private int desktopGuardTickCount = 0;
         private bool afkDozing = false;
         private bool resumeDozing = false;
         private DateTime resumeGraceUntilUtc = DateTime.MinValue;
@@ -701,6 +714,7 @@ namespace PrismPets
         private ToolStripMenuItem winterItem;
         private ToolStripMenuItem streamingItem;
         private ToolStripMenuItem autoDozeItem;
+        private ToolStripMenuItem clickSoundItem;
         private ToolStripMenuItem themeLightItem;
         private ToolStripMenuItem topMostItem;
         private ToolStripMenuItem lockPassItem;
@@ -749,7 +763,7 @@ namespace PrismPets
             get
             {
                 CreateParams cp = base.CreateParams;
-                cp.ExStyle |= WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP;
+                cp.ExStyle |= WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP;
                 return cp;
             }
         }
@@ -1069,6 +1083,14 @@ namespace PrismPets
                     }
                     break;
 
+                case WM_SYSCOMMAND:
+                    if ((m.WParam.ToInt32() & 0xFFF0) == SC_MINIMIZE)
+                    {
+                        m.Result = IntPtr.Zero;
+                        return;
+                    }
+                    break;
+
                 case WM_ERASEBKGND:
                     m.Result = (IntPtr)1;
                     return;
@@ -1090,7 +1112,7 @@ namespace PrismPets
                         m.Result = (IntPtr)HitTestMoveModeBorder(mp);
                         return;
                     }
-                    if (jsDragging || jsAirborne)
+                    if (mouseCaptured || jsDragging)
                     {
                         m.Result = (IntPtr)HTCLIENT;
                         return;
@@ -1272,131 +1294,56 @@ namespace PrismPets
             }
         }
 
+        private void UpdateClickThroughFromCursor()
+        {
+            if (!IsHandleCreated || selfTestMode) return;
+            bool wantInput;
+            if (effectiveHidden)
+            {
+                wantInput = false;
+            }
+            else if (cfg != null && cfg.clickThroughLocked && !modalOpen && !moveMode)
+            {
+                wantInput = false;
+            }
+            else if (modalOpen || moveMode || mouseCaptured || jsDragging)
+            {
+                wantInput = true;
+            }
+            else
+            {
+                Point clientPt = PointToClient(Cursor.Position);
+                wantInput = IsClientPointInHitRects(clientPt);
+            }
+            SetExTransparent(!wantInput);
+        }
+
+        private void OnHitTestTimerTick(object sender, EventArgs e)
+        {
+            UpdateClickThroughFromCursor();
+            desktopGuardTickCount++;
+            if (desktopGuardTickCount >= 10)
+            {
+                desktopGuardTickCount = 0;
+                EnsureVisibleAboveDesktop();
+            }
+        }
+
         private void ApplyWindowRegion(bool force)
         {
             if (!IsHandleCreated) return;
 
-            bool lockActive = cfg.clickThroughLocked && !modalOpen && !moveMode;
-            if (lockActive)
+            bool lockActive = (cfg != null && cfg.clickThroughLocked && !modalOpen && !moveMode);
+            isLockedModeApplied = lockActive;
+
+            if (!regionIsFull || force)
             {
-                if (force || !isLockedModeApplied)
-                {
-                    if (!regionIsFull)
-                    {
-                        SetWindowRgn(Handle, IntPtr.Zero, true);
-                        regionIsFull = true;
-                        lastRegionSig = "FULL_LOCKED";
-                    }
-                    SetExTransparent(true);
-                    isLockedModeApplied = true;
-                }
-                return;
+                SetWindowRgn(Handle, IntPtr.Zero, true);
+                regionIsFull = true;
+                lastRegionSig = lockActive ? "FULL_LOCKED" : "FULL";
             }
 
-            if (isLockedModeApplied)
-            {
-                SetExTransparent(false);
-                isLockedModeApplied = false;
-                force = true;
-            }
-
-            if (modalOpen || moveMode || jsDragging || jsAirborne)
-            {
-                if (force || !regionIsFull)
-                {
-                    SetWindowRgn(Handle, IntPtr.Zero, true);
-                    regionIsFull = true;
-                    lastRegionSig = "FULL";
-                }
-                return;
-            }
-
-            int cw = ClientSize.Width;
-            int ch = ClientSize.Height;
-            if (cw <= 0 || ch <= 0) return;
-
-            List<int[]> rectsCopy;
-            int vw;
-            int vh;
-            lock (rectLock)
-            {
-                rectsCopy = new List<int[]>(hitRects);
-                vw = Math.Max(1, jsViewportW);
-                vh = Math.Max(1, jsViewportH);
-            }
-
-            if (rectsCopy.Count == 0)
-            {
-                if (force || !regionIsFull)
-                {
-                    SetWindowRgn(Handle, IntPtr.Zero, true);
-                    regionIsFull = true;
-                    lastRegionSig = "EMPTY_INIT";
-                }
-                return;
-            }
-
-            double sx = (double)cw / (double)vw;
-            double sy = (double)ch / (double)vh;
-
-            System.Text.StringBuilder sigSb = new System.Text.StringBuilder();
-            sigSb.Append(cw).Append('x').Append(ch).Append('|');
-            List<int[]> scaled = new List<int[]>();
-            for (int i = 0; i < rectsCopy.Count; i++)
-            {
-                int[] r = rectsCopy[i];
-                if (r == null || r.Length < 4) continue;
-                int l = Math.Max(0, (int)Math.Floor(r[0] * sx));
-                int t = Math.Max(0, (int)Math.Floor(r[1] * sy));
-                int ri = Math.Min(cw, (int)Math.Ceiling(r[2] * sx));
-                int b = Math.Min(ch, (int)Math.Ceiling(r[3] * sy));
-                if (ri <= l || b <= t) continue;
-                scaled.Add(new int[] { l, t, ri, b });
-                sigSb.Append(l).Append(',').Append(t).Append(',').Append(ri).Append(',').Append(b).Append(';');
-            }
-
-            string sig = sigSb.ToString();
-            if (!force && !regionIsFull && sig == lastRegionSig)
-            {
-                return;
-            }
-
-            if (scaled.Count == 0)
-            {
-                IntPtr tiny = CreateRectRgn(0, 0, 1, 1);
-                if (tiny != IntPtr.Zero)
-                {
-                    int ok = SetWindowRgn(Handle, tiny, true);
-                    if (ok == 0) DeleteObject(tiny);
-                    regionIsFull = false;
-                    lastRegionSig = sig;
-                }
-                return;
-            }
-
-            IntPtr combined = CreateRectRgn(scaled[0][0], scaled[0][1], scaled[0][2], scaled[0][3]);
-            if (combined == IntPtr.Zero) return;
-
-            for (int i = 1; i < scaled.Count; i++)
-            {
-                IntPtr part = CreateRectRgn(scaled[i][0], scaled[i][1], scaled[i][2], scaled[i][3]);
-                if (part != IntPtr.Zero)
-                {
-                    CombineRgn(combined, combined, part, RGN_OR);
-                    DeleteObject(part);
-                }
-            }
-
-            int res = SetWindowRgn(Handle, combined, true);
-            if (res == 0)
-            {
-                DeleteObject(combined);
-            }
-            else
-            {
-                regionIsFull = false;
-                lastRegionSig = sig;
-            }
+            UpdateClickThroughFromCursor();
         }
 
         private void InitDirectComposition()
@@ -1500,6 +1447,12 @@ namespace PrismPets
                     audioTimer.Interval = 110;
                     audioTimer.Tick += OnAudioTimerTick;
                     SyncAudioTimerState();
+
+                    hitTestTimer = new System.Windows.Forms.Timer();
+                    hitTestTimer.Interval = 30;
+                    hitTestTimer.Tick += OnHitTestTimerTick;
+                    hitTestTimer.Start();
+                    UpdateClickThroughFromCursor();
                 }
             }
             catch (Exception ex)
@@ -1925,6 +1878,7 @@ namespace PrismPets
             if (patch.ContainsKey("habitat")) cfg.habitat = Convert.ToString(patch["habitat"]);
             if (patch.ContainsKey("theme")) cfg.theme = Convert.ToString(patch["theme"]);
             if (patch.ContainsKey("autoDoze")) cfg.autoDoze = Convert.ToBoolean(patch["autoDoze"]);
+            if (patch.ContainsKey("clickSound")) cfg.clickSound = Convert.ToBoolean(patch["clickSound"]);
             if (patch.ContainsKey("streaming")) cfg.streaming = Convert.ToBoolean(patch["streaming"]);
             if (patch.ContainsKey("clickThroughLocked"))
             {
@@ -2091,26 +2045,13 @@ namespace PrismPets
                 cls == "Shell_TrayWnd" ||
                 cls == "Shell_SecondaryTrayWnd" ||
                 cls == "NotifyIconOverflowWindow" ||
-                cls == "Windows.UI.Core.CoreWindow";
+                cls == "Windows.UI.Core.CoreWindow" ||
+                cls == "TaskListThumbnailWnd" ||
+                cls == "XamlExplorerHostIslandWindow";
         }
 
         private bool IsFullscreenAppActive()
         {
-            try
-            {
-                int quns;
-                if (SHQueryUserNotificationState(out quns) == 0)
-                {
-                    if (quns == QUNS_BUSY || quns == QUNS_RUNNING_D3D_FULL_SCREEN || quns == QUNS_PRESENTATION_MODE)
-                    {
-                        return true;
-                    }
-                }
-            }
-            catch
-            {
-            }
-
             try
             {
                 IntPtr fg = GetForegroundWindow();
@@ -2118,6 +2059,22 @@ namespace PrismPets
                 if (!IsWindowVisible(fg) || IsIconic(fg)) return false;
                 string cls = GetWindowClassName(fg);
                 if (IsDesktopOrShellClass(cls)) return false;
+
+                try
+                {
+                    int quns;
+                    if (SHQueryUserNotificationState(out quns) == 0)
+                    {
+                        if (quns == QUNS_RUNNING_D3D_FULL_SCREEN || quns == QUNS_PRESENTATION_MODE)
+                        {
+                            return true;
+                        }
+                    }
+                }
+                catch
+                {
+                }
+
                 RECT r;
                 if (!GetWindowRect(fg, out r)) return false;
                 Screen scr = Screen.FromHandle(fg);
@@ -2133,6 +2090,40 @@ namespace PrismPets
             {
             }
             return false;
+        }
+
+        private void EnsureVisibleAboveDesktop()
+        {
+            if (selfTestMode || !IsHandleCreated || effectiveHidden || cfg == null || !cfg.topMost) return;
+            try
+            {
+                if (IsIconic(Handle) || !IsWindowVisible(Handle))
+                {
+                    ShowWindow(Handle, SW_SHOWNOACTIVATE);
+                    SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    return;
+                }
+                IntPtr fg = GetForegroundWindow();
+                bool desktopActive = (fg == IntPtr.Zero) || IsDesktopOrShellClass(GetWindowClassName(fg));
+                if (!desktopActive) return;
+
+                IntPtr cur = GetWindow(Handle, GW_HWNDPREV);
+                int hops = 0;
+                while (cur != IntPtr.Zero && hops < 24)
+                {
+                    string cls = GetWindowClassName(cur);
+                    if (cls == "Progman" || cls == "WorkerW")
+                    {
+                        SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                        return;
+                    }
+                    cur = GetWindow(cur, GW_HWNDPREV);
+                    hops++;
+                }
+            }
+            catch
+            {
+            }
         }
 
         private void SyncPerchTimerState()
@@ -2440,6 +2431,7 @@ namespace PrismPets
                 fullscreenHidden = fsNow;
                 UpdateEffectiveHidden();
             }
+            EnsureVisibleAboveDesktop();
 
             if (cfg.batteryMood && !effectiveHidden)
             {
@@ -2659,6 +2651,16 @@ namespace PrismPets
             });
             qMusic.Checked = cfg.musicSync;
             quickMenu.Items.Add(qMusic);
+
+            ToolStripMenuItem qSound = MakeItem("点击音效", delegate
+            {
+                cfg.clickSound = !cfg.clickSound;
+                SaveConfig();
+                SendConfigToWeb();
+                SyncMenuChecks();
+            });
+            qSound.Checked = cfg.clickSound;
+            quickMenu.Items.Add(qSound);
 
             quickMenu.Items.Add(MakeItem("彩虹猫", delegate { SendDemo("chromaCat"); }));
 
@@ -3191,6 +3193,15 @@ namespace PrismPets
             });
             trayMenu.Items.Add(autoDozeItem);
 
+            clickSoundItem = MakeItem("点击音效", delegate
+            {
+                cfg.clickSound = !cfg.clickSound;
+                SaveConfig();
+                SendConfigToWeb();
+                SyncMenuChecks();
+            });
+            trayMenu.Items.Add(clickSoundItem);
+
             trayMenu.Items.Add(MakeItem("羁绊图鉴", delegate { SendOpenCodex(); }));
 
             ToolStripMenuItem companionMenu = MakeSubMenu("陪伴功能");
@@ -3404,6 +3415,7 @@ namespace PrismPets
             if (winterItem != null) winterItem.Checked = cfg.winter;
             if (streamingItem != null) streamingItem.Checked = cfg.streaming;
             if (autoDozeItem != null) autoDozeItem.Checked = cfg.autoDoze;
+            if (clickSoundItem != null) clickSoundItem.Checked = cfg.clickSound;
             if (themeLightItem != null) themeLightItem.Checked = (cfg.theme == "light");
             if (topMostItem != null) topMostItem.Checked = cfg.topMost;
             if (lockPassItem != null) lockPassItem.Checked = cfg.clickThroughLocked;
@@ -3505,6 +3517,12 @@ namespace PrismPets
                 audioTimer.Stop();
                 audioTimer.Dispose();
                 audioTimer = null;
+            }
+            if (hitTestTimer != null)
+            {
+                hitTestTimer.Stop();
+                hitTestTimer.Dispose();
+                hitTestTimer = null;
             }
             ReleaseAudioMeter();
             if (quickMenu != null)

@@ -27,6 +27,7 @@
     habitat: 'auto',
     theme: 'dark',
     autoDoze: true,
+    clickSound: true,
     streaming: false,
     clickThroughLocked: false,
     keyboardSync: false,
@@ -54,7 +55,134 @@
   var lastModalState = false;
   var moveMode = false;
   var isDraggingNow = false;
+  var petPointer = null;
   var lastPetReleaseAt = 0;
+  var audioCtx = null;
+  var PET_PITCH = { clawd: 1.0, cat: 1.06, whale: 0.88, dragon: 0.95, mini: 1.2 };
+
+  function ensureAudioCtx() {
+    if (currentCfg.clickSound === false) return null;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+        audioCtx.resume().catch(function () {});
+      }
+      return audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playTone(ctx, startAt, freq, endFreq, dur, peakGain, type) {
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, startAt);
+    if (endFreq && endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startAt + dur);
+    }
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.linearRampToValueAtTime(peakGain, startAt + 0.007);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(startAt);
+    osc.stop(startAt + dur + 0.02);
+  }
+
+  function playFilteredTone(ctx, startAt, freq, endFreq, dur, peakGain, type, cutoffHz) {
+    var osc = ctx.createOscillator();
+    var filter = ctx.createBiquadFilter();
+    var gain = ctx.createGain();
+    osc.type = type || 'sawtooth';
+    osc.frequency.setValueAtTime(freq, startAt);
+    if (endFreq && endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startAt + dur);
+    }
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoffHz || 900, startAt);
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.linearRampToValueAtTime(peakGain, startAt + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(startAt);
+    osc.stop(startAt + dur + 0.02);
+  }
+
+  function countTowerMembers() {
+    try {
+      var snap = rig && rig.getLayoutSnapshot ? rig.getLayoutSnapshot() : null;
+      if (!snap || !Array.isArray(snap.towers)) return 0;
+      var total = 0;
+      for (var i = 0; i < snap.towers.length; i++) {
+        var tw = snap.towers[i];
+        if (Array.isArray(tw)) total += tw.length;
+        else if (tw && Array.isArray(tw.members)) total += tw.members.length;
+        else if (tw && Array.isArray(tw.ids)) total += tw.ids.length;
+        else if (tw && typeof tw.size === 'number') total += tw.size;
+        else total += 2;
+      }
+      return total;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function playPetSound(kind, detail) {
+    if (currentCfg.clickSound === false) return;
+    var ctx = ensureAudioCtx();
+    if (!ctx) return;
+    try {
+      var now = ctx.currentTime;
+      var p = PET_PITCH[detail] || 1.0;
+      if (kind === 'spark') {
+        // 第1下：冒星星 — 清亮上扬仙女闪烁双音
+        playTone(ctx, now, 1046.5 * p, 1046.5 * p, 0.18, 0.095, 'sine');
+        playTone(ctx, now, 2093.0 * p, 2093.0 * p, 0.09, 0.028, 'triangle');
+        playTone(ctx, now + 0.052, 1567.98 * p, 1567.98 * p, 0.26, 0.105, 'sine');
+        playTone(ctx, now + 0.052, 3135.96 * p, 3135.96 * p, 0.12, 0.03, 'triangle');
+      } else if (kind === 'note') {
+        // 第2下：冒音符 — 轻快三连音小旋律 (E5-G5-C6)
+        var phrase = [659.25, 783.99, 1046.5];
+        var durs = [0.20, 0.20, 0.30];
+        for (var i = 0; i < phrase.length; i++) {
+          var t0 = now + i * 0.072;
+          var f0 = phrase[i] * p;
+          playTone(ctx, t0, f0, f0, durs[i], 0.10, 'sine');
+          playTone(ctx, t0, f0 * 2, f0 * 2, durs[i] * 0.65, 0.026, 'triangle');
+        }
+      } else if (kind === 'question') {
+        // 第3下：冒问号 — 俏皮上扬滑音“嗯？”
+        playTone(ctx, now, 520 * p, 880 * p, 0.16, 0.105, 'sine');
+        playTone(ctx, now + 0.125, 880 * p, 932 * p, 0.14, 0.055, 'triangle');
+      } else if (kind === 'exclaim') {
+        // 第4下：冒感叹号 — 利落惊跳提示音“！”
+        playTone(ctx, now, 783.99 * p, 1174.66 * p, 0.065, 0.105, 'triangle');
+        playTone(ctx, now + 0.042, 1174.66 * p, 1174.66 * p, 0.22, 0.12, 'sine');
+        playTone(ctx, now + 0.042, 587.33 * p, 587.33 * p, 0.15, 0.05, 'triangle');
+      } else if (kind === 'angry') {
+        // 第5下：生气 — 柔和低通双声小闷哼“哼哼！”
+        playFilteredTone(ctx, now, 330 * p, 246 * p, 0.105, 0.095, 'sawtooth', 900);
+        playFilteredTone(ctx, now + 0.115, 294 * p, 196 * p, 0.15, 0.105, 'sawtooth', 900);
+      } else if (kind === 'stack') {
+        var depth = Math.max(2, Math.min(6, Number(detail) || 2));
+        var root = 523.25 * Math.pow(1.12246, depth - 2);
+        playTone(ctx, now, root * 0.72, root, 0.09, 0.08, 'sine');
+        playTone(ctx, now + 0.015, root, root, 0.26, 0.11, 'sine');
+        playTone(ctx, now + 0.085, root * 1.25, root * 1.25, 0.30, 0.10, 'triangle');
+      } else if (kind === 'drop') {
+        playTone(ctx, now, 340, 210, 0.09, 0.065, 'sine');
+      }
+    } catch (e) {}
+  }
+
+  window.__prismPetsOnSoundEvent = function (kind, petKind) {
+    playPetSound(kind, petKind);
+  };
   var readySent = false;
   var hitTimer = 0;
   var modalObserver = null;
@@ -446,6 +574,11 @@
     addMenuBtn('音乐节拍', currentCfg.musicSync ? '开' : '关', function () {
       applyConfig({ musicSync: !currentCfg.musicSync }, true);
     });
+    addMenuBtn('点击音效', currentCfg.clickSound !== false ? '开' : '关', function () {
+      var next = !(currentCfg.clickSound !== false);
+      applyConfig({ clickSound: next }, true);
+      if (next) playPetSound('spark', 'clawd');
+    });
     addMenuBtn('彩虹猫', '', function () { runDemo('chromaCat'); });
 
     menuEl.appendChild(document.createElement('hr'));
@@ -734,8 +867,19 @@
     if (target && target.closest && !target.closest('#pet-ctx-menu')) {
       closeCtxMenu();
     }
-    if (target && target.closest && target.closest('.ag-v2-mascot-actor, .ag-v2-mini-crab-canvas')) {
+    var petEl = target && target.closest ? target.closest('.ag-v2-mascot-actor, .ag-v2-mini-crab-canvas') : null;
+    if (petEl) {
       isDraggingNow = true;
+      if (ev.button === 0) {
+        if (currentCfg.clickSound !== false) ensureAudioCtx();
+        petPointer = {
+          x: ev.clientX,
+          y: ev.clientY,
+          t: Date.now(),
+          isMini: !!target.closest('.ag-v2-mini-crab-canvas'),
+          preStack: countTowerMembers(),
+        };
+      }
       if (pillMode === 'breakPrompt') {
         hidePetPill();
         postHost({ type: 'breakAck', startRest: false });
@@ -744,9 +888,23 @@
     reportHitboxes(true);
   }, true);
 
-  document.addEventListener('pointerup', function () {
+  document.addEventListener('pointerup', function (ev) {
     if (isDraggingNow) {
       lastPetReleaseAt = Date.now();
+    }
+    if (petPointer) {
+      var info = petPointer;
+      petPointer = null;
+      var dx = ev.clientX - info.x;
+      var dy = ev.clientY - info.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist >= 10) {
+        setTimeout(function () {
+          var after = countTowerMembers();
+          if (after > info.preStack) playPetSound('stack', after);
+          else playPetSound('drop');
+        }, 40);
+      }
     }
     isDraggingNow = false;
     setTimeout(function () { reportHitboxes(true); }, 16);
@@ -754,6 +912,7 @@
 
   document.addEventListener('pointercancel', function () {
     isDraggingNow = false;
+    petPointer = null;
     reportHitboxes(true);
   }, true);
 

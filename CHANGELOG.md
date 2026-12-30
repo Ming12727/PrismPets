@@ -2,6 +2,14 @@
 
 All notable changes to **Prism Pets** are documented in this file.
 
+## [1.1.1] - 2026-12-30
+
+Interactive audio & Windows 11 transparency/visibility refinement release:
+
+- **5-Stage Interactive Click Sound Effects (`点击音效`)** (Windows 11 & macOS): Zero-dependency Web Audio synthesizer mapped 1-to-1 to the 5-stage click/poke cycle (`1st` 星星 spark, `2nd` 音符 note, `3rd` 问号 question, `4th` 感叹号 exclaim, `5th` 生气 angry), with distinct character pitch profiles, plus rising head-stack arpeggio and soft drop chime; toggleable in tray/menu bar and `Shift + Right-Click` menu (enabled by default).
+- **Windows 11 True Click-Through Fix**: Added `WS_EX_LAYERED` alongside `WS_EX_NOREDIRECTIONBITMAP` and replaced static `SetWindowRgn` + airborne full-window blocking with 30ms dynamic `WS_EX_TRANSPARENT` cursor hit-testing so desktop shortcuts and underlying windows behind transparent regions are always clickable.
+- **Windows 11 Empty-Desktop & `Win+D` Visibility Fix**: Excluded desktop/shell windows (`Progman`, `WorkerW`, `Shell_TrayWnd`, `TaskListThumbnailWnd`, `XamlExplorerHostIslandWindow`) before fullscreen detection, removed false-positive `QUNS_BUSY` hiding, swallowed `WM_SYSCOMMAND (SC_MINIMIZE)`, and added `EnsureVisibleAboveDesktop()` Z-order guard so pets stay visible on an empty desktop and after `Win+D`.
+
 ## [1.1.0] - 2026-12-29
 
 Cross-platform release adding native **macOS 13+ Universal (`arm64` + `x86_64`)** support alongside Windows 11 (x64):

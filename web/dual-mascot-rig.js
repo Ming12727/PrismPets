@@ -2872,6 +2872,9 @@
       const w = isWorkingActor(a);
       return !w && now >= (a.awakeUntil || 0) && (streaming || ((a.kind === 'cat' || a.kind === 'whale') && floor(now / 9000) % 2 === 1));
     };
+    const emitPetSfx = (kind, petKind) => {
+      try { win?.__prismPetsOnSoundEvent?.(kind, petKind); } catch {}
+    };
     const triggerPoke = (actor, fromPointer) => {
       if (!actor) return;
       const now = nowMs(), woke = Boolean(actor._wokeOnDown || isActorSleepingPose(actor, now));
@@ -2883,6 +2886,7 @@
       if (fromPointer && woke) {
         actor.flying += 1; actor.seq = null; actor.pokeCount = 0; actor.lastPokeAt = now;
         startClip(actor, 'sulk', 1100, { mirror: true, sym: 'vein' });
+        emitPetSfx('angry', actor.kind);
         recordInteraction('sleepWakeGrumpy', actor.id, now);
         renderAllFrames(now);
         return;
@@ -2901,6 +2905,7 @@
             return;
           }
           startClip(actor, 'happy', 550, { sym: 'spark' });
+          if (fromPointer) emitPetSfx('spark', actor.kind);
           rb('poke', actor.kind, now);
           renderAllFrames(now);
           return;
@@ -2922,22 +2927,27 @@
                 ? 'whaleSpout'
                 : 'happy';
         startClip(actor, firstPose, firstPose === 'dragonFlame' || firstPose === 'whaleSpout' ? 1400 : 750, { sym: 'spark' });
+        if (fromPointer) emitPetSfx('spark', actor.kind);
         if (fromPointer && !inTower) startEntityBallistic(actor, 0, -4.4, { anticipate: true });
       } else if (actor.pokeCount === 2) {
         // 作废第 1 击可能挂起的 200ms 延迟弹射，防止 jiggle 被滞后弹飞打断
         actor.flying += 1;
         actor.seq = null;
         startClip(actor, 'jiggle', 950, { sym: 'note' });
+        if (fromPointer) emitPetSfx('note', actor.kind);
       } else if (actor.pokeCount === 3) {
         actor.flying += 1;
         startClip(actor, 'tilt', 1100, { rot: -9, sym: 'q' });
+        if (fromPointer) emitPetSfx('question', actor.kind);
       } else if (actor.pokeCount === 4) {
         startClip(actor, 'wow', 950, { sym: 'bang' });
+        if (fromPointer) emitPetSfx('exclaim', actor.kind);
         if (fromPointer && !inTower) startEntityBallistic(actor, 0, -3.2, { anticipate: true });
       } else {
         actor.flying += 1;
         actor.pokeCount = 0;
         startClip(actor, 'sulk', 3200, { mirror: true, sym: 'vein' });
+        if (fromPointer) emitPetSfx('angry', actor.kind);
       }
       rb('poke', actor.kind, now);
       renderAllFrames(now);
@@ -3650,7 +3660,7 @@
           startEntityBallistic(ent, ent.vx * mul, ent.vy * mul); return;
         }
         if (!isUp) return;
-        if (mini) { ent.bumpUntilTick = tickIdx + 6; ent.passHopUntilTick = tickIdx + 4; rb('mini_crabs'); renderAllFrames(); }
+        if (mini) { ent.bumpUntilTick = tickIdx + 6; ent.passHopUntilTick = tickIdx + 4; emitPetSfx('spark', 'mini'); rb('mini_crabs'); renderAllFrames(); }
         else if (!petTriggered) triggerPoke(ent, true);
       };
       const winEvs = [['pointermove', onMove], ['pointerup', onEnd], ['pointercancel', onEnd]];
