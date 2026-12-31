@@ -2,6 +2,15 @@
 
 All notable changes to **Prism Pets** are documented in this file.
 
+## [1.1.2] - 2026-12-31
+
+Windows 11 click-through & hit-testing hotfix release (supersedes `v1.1.1`):
+
+- **Fixed Windows 11 pet clickability (`WS_EX_LAYERED` alpha initialization)**: Added `SetLayeredWindowAttributes(Handle, 0, 255, LWA_ALPHA)` on handle creation and load so Win32 hit-testing recognizes pets reliably while keeping DirectComposition per-pixel transparency intact, and tightened dynamic hit-test polling to `16ms`.
+- **Fixed Windows 11 desktop shortcut click-through (`msedgewebview2.exe` shadow window)**: Added `EnsureWebView2ShadowClickThrough()` to patch `WS_EX_LAYERED | WS_EX_TRANSPARENT` onto our own WebView2 browser process's `Chrome_WidgetWin_*` helper window (`BrowserProcessId`), stopping it from intercepting clicks over desktop icons (`Progman` / `SysListView32`).
+- **Fixed right-click drag-state edge case (`web/app.js`)**: Restricted `isDraggingNow` to primary left-button drags only and cleared it on `contextmenu` and window `blur`.
+- **Strengthened Windows `--self-test`**: Empty-space pass-through checks now strictly verify that neither `PrismPets.exe` nor its `msedgewebview2.exe` process blocks clicks on transparent regions.
+
 ## [1.1.1] - 2026-12-30
 
 Interactive audio & Windows 11 transparency/visibility refinement release:

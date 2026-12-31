@@ -853,6 +853,8 @@
     if (isHab || (isPet && ev.shiftKey)) {
       ev.preventDefault();
       ev.stopPropagation();
+      isDraggingNow = false;
+      petPointer = null;
       openCtxMenu(ev.clientX, ev.clientY);
       return;
     }
@@ -869,8 +871,8 @@
     }
     var petEl = target && target.closest ? target.closest('.ag-v2-mascot-actor, .ag-v2-mini-crab-canvas') : null;
     if (petEl) {
-      isDraggingNow = true;
       if (ev.button === 0) {
+        isDraggingNow = true;
         if (currentCfg.clickSound !== false) ensureAudioCtx();
         petPointer = {
           x: ev.clientX,
@@ -915,6 +917,14 @@
     petPointer = null;
     reportHitboxes(true);
   }, true);
+
+  window.addEventListener('blur', function () {
+    if (isDraggingNow || petPointer) {
+      isDraggingNow = false;
+      petPointer = null;
+      reportHitboxes(true);
+    }
+  });
 
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape') {

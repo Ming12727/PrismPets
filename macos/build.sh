@@ -31,7 +31,7 @@ SUM_PATH="$ROOT_DIR/dist/SHA256SUMS-macos.txt"
 BUNDLE_VER="${SAFE_VERSION#v}"
 BUNDLE_VER="${BUNDLE_VER%%-*}"
 if [[ ! "$BUNDLE_VER" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
-  BUNDLE_VER="1.1.1"
+  BUNDLE_VER="1.1.2"
 fi
 
 echo "[macos-build] Generating pixel-exact icons..."

@@ -29,9 +29,9 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Ming12727")]
 [assembly: AssemblyProduct("Prism Pets")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Ming12727 - GPL-3.0-only")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
-[assembly: AssemblyInformationalVersion("1.1.1")]
+[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyFileVersion("1.1.2.0")]
+[assembly: AssemblyInformationalVersion("1.1.2")]
 
 namespace PrismPets
 {
@@ -311,6 +311,7 @@ namespace PrismPets
         private const int WS_EX_LAYERED = 0x00080000;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
         private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
+        private const uint LWA_ALPHA = 0x00000002;
 
         private const int WM_ERASEBKGND = 0x0014;
         private const int WM_SETCURSOR = 0x0020;
@@ -514,6 +515,9 @@ namespace PrismPets
         [DllImport("user32.dll")]
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
+
         [DllImport("user32.dll")]
         private static extern IntPtr SetCapture(IntPtr hWnd);
 
@@ -593,6 +597,17 @@ namespace PrismPets
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
 
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr hWnd);
+
         [DllImport("dwmapi.dll")]
         private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
 
@@ -631,6 +646,8 @@ namespace PrismPets
         private IDCompositionVisual rootVisual;
         private CoreWebView2CompositionController compositionController;
         private CoreWebView2 coreWebView;
+        private uint wv2BrowserPid = 0;
+        private IntPtr wv2ShadowHwnd = IntPtr.Zero;
 
         private NotifyIcon trayIcon;
         private ContextMenuStrip trayMenu;
@@ -766,6 +783,24 @@ namespace PrismPets
                 cp.ExStyle |= WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP;
                 return cp;
             }
+        }
+
+        private void EnsureLayeredAlpha()
+        {
+            if (!IsHandleCreated) return;
+            try
+            {
+                SetLayeredWindowAttributes(Handle, 0, 255, LWA_ALPHA);
+            }
+            catch
+            {
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            EnsureLayeredAlpha();
         }
 
         protected override bool ShowWithoutActivation
@@ -1233,6 +1268,7 @@ namespace PrismPets
             if (IsHandleCreated)
             {
                 ApplyWindowRegion(true);
+                EnsureWebView2ShadowClickThrough(false);
                 if (moveMode && !modalOpen)
                 {
                     SendBoundsUpdated();
@@ -1294,9 +1330,68 @@ namespace PrismPets
             }
         }
 
-        private void UpdateClickThroughFromCursor()
+        private void PatchWebView2WindowExStyle(IntPtr hwnd)
         {
-            if (!IsHandleCreated || selfTestMode) return;
+            if (hwnd == IntPtr.Zero || !IsWindow(hwnd)) return;
+            int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+            int next = ex | WS_EX_LAYERED | WS_EX_TRANSPARENT;
+            if (next != ex)
+            {
+                SetWindowLong(hwnd, GWL_EXSTYLE, next);
+            }
+        }
+
+        private void EnsureWebView2ShadowClickThrough(bool forceRescan)
+        {
+            if (coreWebView == null) return;
+            try
+            {
+                if (wv2BrowserPid == 0)
+                {
+                    wv2BrowserPid = coreWebView.BrowserProcessId;
+                }
+                if (wv2BrowserPid == 0) return;
+
+                if (!forceRescan && wv2ShadowHwnd != IntPtr.Zero && IsWindow(wv2ShadowHwnd))
+                {
+                    PatchWebView2WindowExStyle(wv2ShadowHwnd);
+                    return;
+                }
+
+                IntPtr found = IntPtr.Zero;
+                uint targetPid = wv2BrowserPid;
+                EnumWindows(delegate(IntPtr h, IntPtr lParam)
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(h, out pid);
+                    if (pid == targetPid)
+                    {
+                        string cls = GetWindowClassName(h);
+                        if (cls.StartsWith("Chrome_WidgetWin_", StringComparison.Ordinal))
+                        {
+                            PatchWebView2WindowExStyle(h);
+                            if (cls == "Chrome_WidgetWin_1" || found == IntPtr.Zero)
+                            {
+                                found = h;
+                            }
+                        }
+                    }
+                    return true;
+                }, IntPtr.Zero);
+
+                if (found != IntPtr.Zero)
+                {
+                    wv2ShadowHwnd = found;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private void UpdateClickThroughForPoint(Point clientPt)
+        {
+            if (!IsHandleCreated) return;
             bool wantInput;
             if (effectiveHidden)
             {
@@ -1312,20 +1407,26 @@ namespace PrismPets
             }
             else
             {
-                Point clientPt = PointToClient(Cursor.Position);
                 wantInput = IsClientPointInHitRects(clientPt);
             }
             SetExTransparent(!wantInput);
+        }
+
+        private void UpdateClickThroughFromCursor()
+        {
+            if (!IsHandleCreated || selfTestMode) return;
+            UpdateClickThroughForPoint(PointToClient(Cursor.Position));
         }
 
         private void OnHitTestTimerTick(object sender, EventArgs e)
         {
             UpdateClickThroughFromCursor();
             desktopGuardTickCount++;
-            if (desktopGuardTickCount >= 10)
+            if (desktopGuardTickCount >= 18)
             {
                 desktopGuardTickCount = 0;
                 EnsureVisibleAboveDesktop();
+                EnsureWebView2ShadowClickThrough(wv2ShadowHwnd == IntPtr.Zero);
             }
         }
 
@@ -1341,6 +1442,7 @@ namespace PrismPets
                 SetWindowRgn(Handle, IntPtr.Zero, true);
                 regionIsFull = true;
                 lastRegionSig = lockActive ? "FULL_LOCKED" : "FULL";
+                EnsureWebView2ShadowClickThrough(wv2ShadowHwnd == IntPtr.Zero);
             }
 
             UpdateClickThroughFromCursor();
@@ -1391,6 +1493,7 @@ namespace PrismPets
 
             try
             {
+                EnsureLayeredAlpha();
                 InitDirectComposition();
 
                 string profileDir = Path.Combine(dataDir, "webview2-profile");
@@ -1408,6 +1511,7 @@ namespace PrismPets
                 dcompDevice.Commit();
 
                 coreWebView = compositionController.CoreWebView2;
+                EnsureWebView2ShadowClickThrough(true);
                 CoreWebView2Settings settings = coreWebView.Settings;
                 settings.AreDefaultContextMenusEnabled = false;
                 settings.IsStatusBarEnabled = false;
@@ -1449,7 +1553,7 @@ namespace PrismPets
                     SyncAudioTimerState();
 
                     hitTestTimer = new System.Windows.Forms.Timer();
-                    hitTestTimer.Interval = 30;
+                    hitTestTimer.Interval = 16;
                     hitTestTimer.Tick += OnHitTestTimerTick;
                     hitTestTimer.Start();
                     UpdateClickThroughFromCursor();
@@ -1492,6 +1596,7 @@ namespace PrismPets
         {
             if (e.IsSuccess)
             {
+                EnsureWebView2ShadowClickThrough(true);
                 SendConfigToWeb();
             }
 #if SELFTEST
@@ -2706,6 +2811,25 @@ namespace PrismPets
             return root == Handle;
         }
 
+        private bool IsPointBlockedByOurProcessTree(Point clientPt)
+        {
+            Point sp = PointToScreen(clientPt);
+            POINT wp;
+            wp.X = sp.X;
+            wp.Y = sp.Y;
+            IntPtr h = WindowFromPoint(wp);
+            if (h == IntPtr.Zero) return false;
+            IntPtr root = GetAncestor(h, GA_ROOT);
+            if (root == Handle) return true;
+            if (wv2BrowserPid != 0)
+            {
+                uint pid;
+                GetWindowThreadProcessId(h, out pid);
+                if (pid == wv2BrowserPid) return true;
+            }
+            return false;
+        }
+
         private static Color SampleScreenPixel(Point screenPt)
         {
             using (Bitmap bmp = new Bitmap(1, 1, PixelFormat.Format32bppArgb))
@@ -2753,6 +2877,7 @@ namespace PrismPets
                 compositionController.IsVisible = true;
                 dcompDevice.Commit();
                 ApplyWindowRegion(true);
+                EnsureWebView2ShadowClickThrough(true);
                 await Task.Delay(500);
 
                 Color afterColor = SampleScreenPixel(petCornerScreen);
@@ -2761,8 +2886,17 @@ namespace PrismPets
                     Math.Abs(afterColor.G - beforeColor.G) <= 12 &&
                     Math.Abs(afterColor.B - beforeColor.B) <= 12;
 
-                bool petHitOk = IsPointOnOurForm(petCenterClient);
-                bool emptyPassThroughOk = !IsPointOnOurForm(new Point(10, 10));
+                UpdateClickThroughForPoint(petCenterClient);
+                bool petHitInitial = IsPointOnOurForm(petCenterClient);
+                UpdateClickThroughForPoint(new Point(10, 10));
+                bool emptyLeftOk = !IsPointBlockedByOurProcessTree(new Point(10, 10));
+                Point emptyRightPt = new Point(Math.Max(10, cw - 40), Math.Min(Math.Max(10, ch / 4), Math.Max(10, ch - 10)));
+                UpdateClickThroughForPoint(emptyRightPt);
+                bool emptyRightOk = !IsPointBlockedByOurProcessTree(emptyRightPt);
+                bool emptyPassThroughOk = emptyLeftOk && emptyRightOk;
+                UpdateClickThroughForPoint(petCenterClient);
+                bool petHitBack = IsPointOnOurForm(petCenterClient);
+                bool petHitOk = petHitInitial && petHitBack;
 
                 // Verify Raw Input registration/unregistration API works cleanly.
                 bool regOnOk = SetKeyboardSyncRegistered(true);
